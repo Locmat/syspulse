@@ -10,7 +10,10 @@ COPY app ./app
 COPY agent ./agent
 COPY tests ./tests
 
-RUN pip install --no-cache-dir --upgrade pip \
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --upgrade pip setuptools \
     && pip install --no-cache-dir ".[dev]" \
     && rm -rf build *.egg-info
 

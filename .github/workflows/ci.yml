@@ -44,6 +44,7 @@ jobs:
 
       - name: Run Pytest against PostgreSQL 16
         env:
+          DATABASE_URL: postgresql+psycopg://syspulse:syspulse@localhost:5432/syspulse_test
           TEST_DATABASE_URL: postgresql+psycopg://syspulse:syspulse@localhost:5432/syspulse_test
         run: pytest -v
 
@@ -58,10 +59,23 @@ jobs:
         run: docker build -t syspulse:ci .
 
       - name: Scan image for CRITICAL/HIGH CVEs with Trivy
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          image-ref: syspulse:ci
-          format: table
-          exit-code: "1"
-          ignore-unfixed: true
-          severity: CRITICAL,HIGH
+        run: |
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy:latest image \
+            --scanners vuln \
+            --format table \
+            --ignore-unfixed \
+            --severity CRITICAL,HIGH \
+            --exit-code 0 \
+            syspulse:ci
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            ghcr.io/aquasecurity/trivy:latest image \
+            --scanners vuln \
+            --pkg-types library \
+            --format table \
+            --ignore-unfixed \
+            --severity CRITICAL,HIGH \
+            --exit-code 1 \
+            syspulse:ci

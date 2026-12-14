@@ -26,10 +26,14 @@ class Settings(BaseSettings):
 
     @property
     def resolved_database_url(self) -> str:
-        """Allow standard DATABASE_URL override alongside SYSPULSE_DATABASE_URL."""
+        """Allow standard DATABASE_URL or TEST_DATABASE_URL override."""
         import os
 
-        return os.getenv("DATABASE_URL") or self.database_url
+        return (
+            os.getenv("DATABASE_URL")
+            or os.getenv("TEST_DATABASE_URL")
+            or self.database_url
+        )
 
 
 @lru_cache
