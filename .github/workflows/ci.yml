@@ -62,7 +62,9 @@ jobs:
         run: |
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "${{ github.workspace }}/.trivyignore:/.trivyignore:ro" \
             ghcr.io/aquasecurity/trivy:latest image \
+            --ignorefile /.trivyignore \
             --scanners vuln \
             --format table \
             --ignore-unfixed \
@@ -71,7 +73,9 @@ jobs:
             syspulse:ci
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "${{ github.workspace }}/.trivyignore:/.trivyignore:ro" \
             ghcr.io/aquasecurity/trivy:latest image \
+            --ignorefile /.trivyignore \
             --scanners vuln \
             --pkg-types library \
             --format table \

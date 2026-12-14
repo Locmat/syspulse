@@ -15,7 +15,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && pip install --no-cache-dir --upgrade pip setuptools \
     && pip install --no-cache-dir ".[dev]" \
-    && rm -rf build *.egg-info
+    && pip uninstall -y setuptools \
+    && rm -rf build *.egg-info /usr/local/lib/python3.12/site-packages/*.dist-info/sboms
 
 EXPOSE 8000
 

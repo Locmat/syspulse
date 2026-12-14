@@ -1,0 +1,2 @@
+# Upstream binary wheels record build-host setuptools in PEP-770 SBOMs; setuptools is removed from the runtime image.
+CVE-2025-47273
