@@ -1,0 +1,1 @@
+"""SysPulse FastAPI backend package."""

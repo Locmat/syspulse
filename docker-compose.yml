@@ -1,0 +1,49 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: syspulse
+      POSTGRES_PASSWORD: syspulse
+      POSTGRES_DB: syspulse
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U syspulse -d syspulse"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://syspulse:syspulse@db:5432/syspulse
+      SYSPULSE_API_KEY: dev-syspulse-key
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  agent-prod:
+    build: .
+    command: ["python", "-m", "agent.demo_node", "--profile", "hardened"]
+    environment:
+      SYSPULSE_API_URL: http://api:8000
+      SYSPULSE_API_KEY: dev-syspulse-key
+      SYSPULSE_HOSTNAME: rhel9-prod-01
+      SYSPULSE_INTERVAL: "8"
+    depends_on:
+      api:
+        condition: service_started
+
+  agent-edge:
+    build: .
+    command: ["python", "-m", "agent.demo_node", "--profile", "vulnerable"]
+    environment:
+      SYSPULSE_API_URL: http://api:8000
+      SYSPULSE_API_KEY: dev-syspulse-key
+      SYSPULSE_HOSTNAME: rhel9-edge-02
+      SYSPULSE_INTERVAL: "8"
+    depends_on:
+      api:
+        condition: service_started

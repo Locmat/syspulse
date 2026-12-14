@@ -1,0 +1,24 @@
+[Unit]
+Description=SysPulse Linux Telemetry and Hardening Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=syspulse
+Group=syspulse
+WorkingDirectory=/opt/syspulse
+EnvironmentFile=/etc/syspulse/agent.env
+ExecStart=/opt/syspulse/.venv/bin/python -m agent.collector
+Restart=on-failure
+RestartSec=10
+
+# Service sandboxing aligned with RHEL 9 systemd hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/etc /proc /var/log
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SysPulse — Linux Observability &amp; Hardening</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #131d31;
+      --surface-alt: #18253d;
+      --border: #253654;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .pulse-dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.2);
+    }
+    h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; }
+    .subtitle { font-size: 0.85rem; color: var(--muted); }
+
+    .header-actions { display: flex; align-items: center; gap: 12px; font-size: 0.85rem; color: var(--muted); }
+    button {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    button:hover { border-color: var(--accent); background: #1e2e4a; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .kpi-value { font-family: var(--mono); font-size: 1.8rem; font-weight: 700; margin-top: 6px; }
+    .kpi-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 16px;
+    }
+    @media (max-width: 980px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    h2 { font-size: 1rem; font-weight: 600; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .hint { font-size: 0.78rem; font-weight: 400; color: var(--muted); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th {
+      text-align: left;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 10px; border-bottom: 1px solid rgba(37, 54, 84, 0.55); vertical-align: middle; }
+    tbody tr { cursor: pointer; transition: background 0.12s; }
+    tbody tr:hover { background: var(--surface-alt); }
+    tbody tr.selected { background: rgba(56, 189, 248, 0.1); }
+    .mono { font-family: var(--mono); }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .badge-healthy, .badge-pass { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .badge-warning { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-critical, .badge-fail { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+
+    .chart-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+    }
+    .chart-legend { display: flex; gap: 16px; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
+    .legend-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+
+    .checks-list { display: flex; flex-direction: column; gap: 8px; }
+    .check-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.84rem;
+    }
+    .check-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .check-title { font-weight: 600; }
+    .check-detail { color: var(--muted); font-size: 0.79rem; margin-top: 4px; }
+    .remediation {
+      margin-top: 6px;
+      padding: 6px 8px;
+      background: #070c16;
+      border: 1px solid #2c3e5e;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: #7dd3fc;
+      overflow-x: auto;
+    }
+
+    .alerts-list { display: flex; flex-direction: column; gap: 8px; }
+    .alert-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+    }
+    .empty { color: var(--muted); font-size: 0.85rem; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <div>
+          <h1>SysPulse</h1>
+          <div class="subtitle">Linux Fleet Telemetry, RHEL Hardening Audit &amp; Alerting</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="last-updated">Syncing...</span>
+        <button id="refresh-btn" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Fleet Overview">
+      <div class="card">
+        <div class="kpi-label">Monitored Nodes</div>
+        <div class="kpi-value" id="kpi-total">0</div>
+        <div class="kpi-sub" id="kpi-health-breakdown">—</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Healthy Fleet</div>
+        <div class="kpi-value" id="kpi-healthy">0</div>
+        <div class="kpi-sub">Nodes passing baseline thresholds</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Avg Hardening Score</div>
+        <div class="kpi-value" id="kpi-score">0%</div>
+        <div class="kpi-sub">6 CIS / RHEL 9 baseline checks</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Open Alerts</div>
+        <div class="kpi-value" id="kpi-alerts">0</div>
+        <div class="kpi-sub">Deduplicated active incidents</div>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <div style="display: flex; flex-direction: column; gap: 16px;">
+        <div class="card">
+          <h2>Monitored Linux Nodes <span class="hint">Click a node to inspect</span></h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Node</th>
+                <th>CPU</th>
+                <th>Mem</th>
+                <th>Disk</th>
+                <th>SSH Fails</th>
+                <th>Score</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="hosts-tbody">
+              <tr><td colspan="7" class="empty">Waiting for agent heartbeats...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h2>Active Alerts <span class="hint">Auto-deduplicated by rule</span></h2>
+          <div id="alerts-list" class="alerts-list">
+            <div class="empty">No open alerts.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span id="inspector-title">Node Inspector</span>
+          <span class="hint" id="inspector-os">—</span>
+        </h2>
+        <div class="chart-box">
+          <div class="chart-legend">
+            <span><span class="legend-dot" style="background:#38bdf8;"></span>CPU %</span>
+            <span><span class="legend-dot" style="background:#a78bfa;"></span>Memory %</span>
+          </div>
+          <svg id="trend-svg" viewBox="0 0 420 110" width="100%" height="110" aria-label="CPU and Memory History"></svg>
+        </div>
+        <div id="checks-list" class="checks-list">
+          <div class="empty">Select a node to view hardening checks.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let selectedHostname = null;
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderTrendSvg(snapshots) {
+      const svg = document.getElementById("trend-svg");
+      if (!snapshots.length) {
+        svg.innerHTML = '<text x="12" y="58" fill="#94a3b8" font-size="12">No telemetry samples yet</text>';
+        return;
+      }
+
+      const w = 420, h = 110, pad = 10;
+      const toPoints = (key) => snapshots.map((s, idx) => {
+        const x = snapshots.length === 1 ? w / 2 : pad + (idx / (snapshots.length - 1)) * (w - pad * 2);
+        const val = Math.max(0, Math.min(100, Number(s[key] || 0)));
+        const y = h - pad - (val / 100) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+
+      const gridLines = [25, 50, 75].map((pct) => {
+        const y = (h - pad - (pct / 100) * (h - pad * 2)).toFixed(1);
+        return `<line x1="${pad}" y1="${y}" x2="${w - pad}" y2="${y}" stroke="#1e293b" stroke-dasharray="3,3" />`;
+      }).join("");
+
+      svg.innerHTML = `
+        ${gridLines}
+        <polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${toPoints("cpu_percent")}" />
+        <polyline fill="none" stroke="#a78bfa" stroke-width="2" points="${toPoints("memory_percent")}" />
+      `;
+    }
+
+    async function loadHostInspector(hostname) {
+      if (!hostname) return;
+      const res = await fetch(`/api/v1/hosts/${encodeURIComponent(hostname)}/history?limit=30`);
+      if (!res.ok) return;
+      const data = await res.json();
+
+      document.getElementById("inspector-title").textContent = data.host.hostname;
+      document.getElementById("inspector-os").textContent = data.host.os_name;
+      renderTrendSvg(data.snapshots);
+
+      const checksEl = document.getElementById("checks-list");
+      if (!data.hardening_checks.length) {
+        checksEl.innerHTML = '<div class="empty">No hardening report attached.</div>';
+        return;
+      }
+
+      checksEl.innerHTML = data.hardening_checks.map((c) => `
+        <div class="check-item">
+          <div class="check-top">
+            <span class="check-title">${escapeHtml(c.title)}</span>
+            <span class="badge ${c.passed ? "badge-pass" : "badge-fail"}">${c.passed ? "PASS" : "FAIL"}</span>
+          </div>
+          <div class="check-detail">${escapeHtml(c.detail)}</div>
+          ${c.passed ? "" : `<div class="remediation">Fix: ${escapeHtml(c.remediation)}</div>`}
+        </div>
+      `).join("");
+    }
+
+    async function refreshDashboard() {
+      try {
+        const [overviewRes, hostsRes, alertsRes] = await Promise.all([
+          fetch("/api/v1/overview"),
+          fetch("/api/v1/hosts"),
+          fetch("/api/v1/alerts?status=open"),
+        ]);
+
+        const overview = await overviewRes.json();
+        const hosts = await hostsRes.json();
+        const alerts = await alertsRes.json();
+
+        document.getElementById("kpi-total").textContent = overview.total_hosts;
+        document.getElementById("kpi-health-breakdown").textContent =
+          `${overview.warning_hosts} warning · ${overview.critical_hosts} critical`;
+        document.getElementById("kpi-healthy").textContent = overview.healthy_hosts;
+        document.getElementById("kpi-score").textContent = `${overview.avg_hardening_score}%`;
+        document.getElementById("kpi-alerts").textContent = overview.open_alerts;
+
+        const tbody = document.getElementById("hosts-tbody");
+        if (!hosts.length) {
+          tbody.innerHTML = '<tr><td colspan="7" class="empty">Waiting for agent heartbeats...</td></tr>';
+        } else {
+          if (!selectedHostname || !hosts.some((h) => h.hostname === selectedHostname)) {
+            selectedHostname = hosts[0].hostname;
+          }
+          tbody.innerHTML = hosts.map((h) => `
+            <tr data-host="${escapeHtml(h.hostname)}" class="${h.hostname === selectedHostname ? "selected" : ""}">
+              <td><strong>${escapeHtml(h.hostname)}</strong><div class="subtitle">${escapeHtml(h.ip_address)}</div></td>
+              <td class="mono">${h.latest_cpu.toFixed(1)}%</td>
+              <td class="mono">${h.latest_memory.toFixed(1)}%</td>
+              <td class="mono">${h.latest_disk.toFixed(1)}%</td>
+              <td class="mono">${h.ssh_failed_logins}</td>
+              <td class="mono">${h.hardening_score}/100</td>
+              <td><span class="badge badge-${escapeHtml(h.status)}">${escapeHtml(h.status)}</span></td>
+            </tr>
+          `).join("");
+
+          tbody.querySelectorAll("tr[data-host]").forEach((row) => {
+            row.addEventListener("click", () => {
+              selectedHostname = row.getAttribute("data-host");
+              refreshDashboard();
+            });
+          });
+        }
+
+        const alertsEl = document.getElementById("alerts-list");
+        if (!alerts.length) {
+          alertsEl.innerHTML = '<div class="empty">No open alerts. Fleet nominal.</div>';
+        } else {
+          alertsEl.innerHTML = alerts.map((a) => `
+            <div class="alert-row">
+              <div>
+                <strong>${escapeHtml(a.hostname)}</strong> — ${escapeHtml(a.message)}
+                <div class="subtitle">Rule: <span class="mono">${escapeHtml(a.rule_code)}</span></div>
+              </div>
+              <span class="badge badge-${escapeHtml(a.severity)}">${escapeHtml(a.severity)}</span>
+            </div>
+          `).join("");
+        }
+
+        await loadHostInspector(selectedHostname);
+        document.getElementById("last-updated").textContent =
+          `Updated ${new Date().toLocaleTimeString()}`;
+      } catch (err) {
+        document.getElementById("last-updated").textContent = "API unreachable";
+      }
+    }
+
+    document.getElementById("refresh-btn").addEventListener("click", refreshDashboard);
+    refreshDashboard();
+    setInterval(refreshDashboard, 8000);
+  </script>
+</body>
+</html>
